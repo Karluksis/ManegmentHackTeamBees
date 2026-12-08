@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const action = body.action;
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (!["translate", "solve"].includes(action)) return res.status(400).json({ error: "Choose a supported AI action." });
+  if (!["translate", "solve", "compare"].includes(action)) return res.status(400).json({ error: "Choose a supported AI action." });
   if (!text || text.length > 5000) return res.status(400).json({ error: "Please enter text between 1 and 5,000 characters." });
 
   let instructions;
@@ -56,6 +56,13 @@ export default async function handler(req, res) {
     const targetLanguage = allowedLanguages.includes(body.targetLanguage) ? body.targetLanguage : "English";
     instructions = "You are Common Ground's professional workplace translator. Translate the user's message into " + targetLanguage + ". Use natural, clear, professional business language while preserving meaning, intent, names, figures, dates, and urgency. Do not add facts, soften important requests, or change commitments. Return only the translated message, without a heading, quotation marks, or commentary.";
     input = text;
+  } else if (action === "compare") {
+    const ideas = Array.isArray(body.ideas) ? body.ideas.slice(0, 40) : [];
+    const argumentsList = Array.isArray(body.arguments) ? body.arguments.slice(0, 60) : [];
+    const criteria = Array.isArray(body.criteria) ? body.criteria.slice(0, 8) : [];
+    if (!ideas.length) return res.status(400).json({ error: "There are no Blind Room answers to compare yet." });
+    instructions = "You are EqualVoice's neutral Management Theory Assistant. Evaluate team proposals using management theory, not popularity, seniority, confidence, or the number of people supporting an idea. Treat each submitted answer as an independent proposal unless two are clearly the same. Preserve the source wording and source IDs; never attribute anonymous answers to a person. Do not invent evidence, costs, benefits, probabilities, financial figures, facts, or missing arguments. Use 'Not provided' or 'Insufficient information' when data is missing. Consider all eight frameworks: programmed vs nonprogrammed decisions; certainty, risk and uncertainty; four lenses (strategic, structural, human resource, political); groupthink; devil's advocate; weighted decision matrix; expected value only where reliable probabilities and outcome values are supplied; escalation and unresolved disagreement. Explain how each framework affects the evaluation. The user-provided criteria and weights are agreed inputs, not facts; normalize their weights for weighted scoring. Score each proposal 1-5 per criterion only where the supplied evidence supports a defensible assessment; otherwise use null and explain missing information. Do not calculate expected value without both probabilities and outcome values. Recommend a solution only if evidence supports a defensible choice; otherwise recommend a short information-gathering step or a conditional decision. Return ONLY valid JSON with this exact shape: {\"problemType\":\"programmed|nonprogrammed|unclear\",\"certainty\":\"certainty|risk|uncertainty\",\"fourLenses\":[{\"lens\":\"Strategic|Structural|Human resource|Political\",\"finding\":\"...\"}],\"groupthink\":\"...\",\"devilsAdvocate\":\"...\",\"escalation\":\"...\",\"solutions\":[{\"id\":\"source ID or generated stable short id\",\"title\":\"...\",\"sourceIds\":[\"...\"],\"advantages\":[\"...\"],\"disadvantages\":[\"...\"],\"evidence\":[\"...\"],\"risks\":[\"...\"],\"theory\":[\"...\"],\"scores\":{\"criterion name\":1}}],\"recommendation\":{\"solutionId\":\"... or null\",\"solutionTitle\":\"...\",\"rationale\":\"...\",\"supportingTheories\":[\"...\"],\"risks\":[\"...\"],\"missingInformation\":[\"...\"],\"alternativesNotSelected\":[{\"title\":\"...\",\"reason\":\"...\"}],\"conditional\":true},\"unresolvedDisagreements\":[\"...\"],\"dataGaps\":[\"...\"]}.";
+    input = JSON.stringify({ problem: body.problem || "", ideas, openChatArguments: argumentsList, agreedCriteria: criteria });
   } else {
     const history = Array.isArray(body.history) ? body.history.slice(-8).map(item => {
       const role = item && item.role === "assistant" ? "AI assistant" : "User";
@@ -83,6 +90,16 @@ export default async function handler(req, res) {
     }
     const result = outputText(payload);
     if (!result) return res.status(502).json({ error: "The AI returned an empty response. Please try again." });
+    if (action === "compare") {
+      try {
+        const cleaned = result.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+        const analysis = JSON.parse(cleaned);
+        return res.status(200).json({ result: analysis });
+      } catch {
+        console.error("Management analysis returned invalid JSON.");
+        return res.status(502).json({ error: "The analysis could not be formatted. Please try again." });
+      }
+    }
     return res.status(200).json({ result });
   } catch (error) {
     console.error("Common Ground AI error:", error);
