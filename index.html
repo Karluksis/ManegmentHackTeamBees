@@ -77,6 +77,30 @@ $("#msgs").scrollTop=$("#msgs").scrollHeight
 $("#newdecision").onclick=decisionModal;$("#newdecision2").onclick=decisionModal;$("#newchat").onclick=chatModal;$("#startchat").onclick=chatModal;$("#mobile").onclick=()=>$("#side").classList.toggle("open");$("#close").onclick=closeModal;$("#modalbg").onclick=e=>{if(e.target.id==="modalbg")closeModal()};$("#search").oninput=renderChats;
 $("#modalcontent").addEventListener("submit",e=>{e.preventDefault();let f=new FormData(e.target);if(e.target.id==="decisionform"){let deadline=new Date(f.get("deadline")).getTime();if(deadline<=Date.now()){toast("Choose a future deadline.");return}data.decisions.push({id:"d"+Date.now(),title:f.get("title").trim(),description:f.get("description").trim(),deadline,answers:[]});save();closeModal();renderDash();renderDecisions();toast("Decision created.")}if(e.target.id==="chatform"){let group=f.get("type")==="group",c={id:"c"+Date.now(),name:f.get("name").trim(),group,last:"No messages yet",messages:[]};data.chats.unshift(c);save();chatId=c.id;closeModal();view("messenger");renderChats();toast(group?"Group chat created.":"Private chat created.")}});
 $("#decisionCards").addEventListener("submit",e=>{if(!e.target.matches(".answerform"))return;e.preventDefault();let d=data.decisions.find(x=>x.id===e.target.dataset.id),text=e.target.answer.value.trim();if(!d||revealed(d))return;d.answers.push({text,author:"Kārlis"});save();renderDecisions();renderDash();toast("Answer submitted. Your name stays hidden until the deadline.")});
-$("#chatmain").addEventListener("submit",e=>{if(e.target.id!=="sendform")return;e.preventDefault();let c=data.chats.find(x=>x.id===chatId),text=e.target.message.value.trim();if(!text)return;c.messages.push({author:"You",text,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),mine:true});c.last=text;save();renderChats()});
-$("#date").textContent=new Intl.DateTimeFormat("en",{weekday:"short",month:"short",day:"numeric"}).format(new Date());renderDash();renderDecisions();renderChats();renderTeam();setInterval(()=>{renderDash();renderTeam();if($("#decisions").classList.contains("active"))renderDecisions()},30000);
+$("#chatmain").addEventListener("change",e=>{if(e.target.id==="targetLanguage"){let c=data.chats.find(x=>x.id===chatId);if(c){c.targetLanguage=e.target.value;save();}}});
+$("#chatmain").addEventListener("submit",async e=>{
+if(e.target.id!=="sendform")return;e.preventDefault();
+let c=data.chats.find(x=>x.id===chatId),text=e.target.message.value.trim();if(!c||!text)return;
+let submit=e.target.querySelector("button"),input=e.target.message;submit.disabled=true;input.disabled=true;
+let time=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+if(c.ai){
+const history=c.messages.slice(-8).map(m=>({role:m.mine?"user":"assistant",text:m.text}));
+c.messages.push({author:"You",text,time,mine:true});c.last=text;save();renderChats();
+try{
+const response=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"solve",text,history})});
+const payload=await response.json();if(!response.ok)throw new Error(payload.error||"AI request failed.");
+c.messages.push({author:"Common Ground AI",text:payload.result,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),mine:false,ai:true});
+c.last=payload.result.slice(0,90);save();renderChats();
+}catch(error){toast(error.message||"The AI assistant could not respond.");renderChats()}
+}else{
+let translated=text,originalText=null,targetLanguage=chatLanguage(c);
+try{
+const response=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"translate",text,targetLanguage})});
+const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Translation failed.");
+translated=payload.result;originalText=text;
+}catch(error){toast((error.message||"Translation unavailable.")+" Message kept in the original language.");}
+c.messages.push({author:"You",text:translated,originalText,time,mine:true,targetLanguage,translationFailed:!originalText});
+c.last=translated;save();renderChats();
+}
+});$("#date").textContent=new Intl.DateTimeFormat("en",{weekday:"short",month:"short",day:"numeric"}).format(new Date());renderDash();renderDecisions();renderChats();renderTeam();setInterval(()=>{renderDash();renderTeam();if($("#decisions").classList.contains("active"))renderDecisions()},30000);
 </script></body></html>
