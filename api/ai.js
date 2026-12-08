@@ -1,4 +1,4 @@
-// Vercel serverless function for Common Ground AI.
+// Vercel serverless function for Says AI.
 // Keep OPENAI_API_KEY in Vercel Environment Variables only.
 const recentRequests = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
@@ -47,7 +47,7 @@ export default async function handler(req, res) {
   const action = body.action;
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!["translate", "solve", "compare", "passport"].includes(action)) return res.status(400).json({ error: "Choose a supported AI action." });
-  if (action !== "compare" && (!text || text.length > 5000)) return res.status(400).json({ error: "Please enter text between 1 and 5,000 characters." });
+  if (!["compare", "passport"].includes(action) && (!text || text.length > 5000)) return res.status(400).json({ error: "Please enter text between 1 and 5,000 characters." });
 
   let instructions;
   let input;
@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     const decision = body.decision && typeof body.decision === "object" ? body.decision : {};
     const answers = Array.isArray(decision.answers) ? decision.answers.slice(0, 40) : [];
     if (!decision.title || !answers.length) return res.status(400).json({ error: "This decision needs at least one submitted idea." });
-    instructions = "You are Says Decision Passport AI. Review a completed team poll and turn the submitted ideas into a practical decision brief. Use the actual poll votes as one signal, but judge the quality, feasibility and relevance of each idea too; do not simply choose the most popular answer. Propose exactly two distinct, practical solutions that directly address the problem, combining compatible ideas where useful. For each solution provide a concise title, a short explanation, and 3-5 concrete implementation steps. Ground every point in the supplied answers; do not invent facts, budgets, timelines or resources. Identify the single strongest submitted idea and explain why it is strongest. Name its author exactly as supplied in the source. If author is unavailable, say 'Author not available'. Clearly distinguish poll popularity from your own assessment. If there is not enough information for two genuinely distinct solutions, provide the best supported solution and make the second a clearly labelled conditional alternative. Return ONLY valid JSON with this shape: {\\"solutions\\":[{\\"title\\":\\"...\\",\\"summary\\":\\"...\\",\\"steps\\":[\\"...\\"]}],\\"bestIdea\\":{\\"text\\":\\"exact source idea\\",\\"author\\":\\"...\\",\\"reason\\":\\"...\\"},\\"pollInsight\\":\\"...\\",\\"caveats\\":[\\"...\\"]}.";
+    instructions = "You are Says Decision Passport AI. Review a completed team poll and turn the submitted ideas into a practical decision brief. Use the actual poll votes as one signal, but judge the quality, feasibility and relevance of each idea too; do not simply choose the most popular answer. Propose exactly two distinct, practical solutions that directly address the problem, combining compatible ideas where useful. For each solution provide a concise title, a short explanation, and 3-5 concrete implementation steps. Ground every point in the supplied answers; do not invent facts, budgets, timelines or resources. Identify the single strongest submitted idea and explain why it is strongest. Name its author exactly as supplied in the source. If author is unavailable, say 'Author not available'. Clearly distinguish poll popularity from your own assessment. If there is not enough information for two genuinely distinct solutions, provide the best supported solution and make the second a clearly labelled conditional alternative. Return ONLY valid JSON with this shape: {\"solutions\":[{\"title\":\"...\",\"summary\":\"...\",\"steps\":[\"...\"]}],\"bestIdea\":{\"text\":\"exact source idea\",\"author\":\"...\",\"reason\":\"...\"},\"pollInsight\":\"...\",\"caveats\":[\"...\"]}.";
     input = JSON.stringify(decision);
   } else if (action === "compare") {
     const ideas = Array.isArray(body.ideas) ? body.ideas.slice(0, 40) : [];
@@ -75,7 +75,7 @@ export default async function handler(req, res) {
       const content = typeof (item && item.text) === "string" ? item.text.slice(0, 1200) : "";
       return content ? role + ": " + content : "";
     }).filter(Boolean).join("\n") : "";
-    instructions = "You are Common Ground AI, a practical and thoughtful management problem-solving assistant. Any team member may use you. Help managers and colleagues understand workplace and business problems and develop realistic solutions. Be constructive, neutral, professional, and specific. Do not assume facts that were not provided; label assumptions and identify important missing information. Structure answers with these sections when useful: Problem diagnosis; Possible solutions with advantages and disadvantages; Recommended approach and why; Action plan with steps, suggested owners or roles, and realistic timing; Risks and how to measure success. Avoid generic advice. Tailor recommendations to the stated situation, resources, and constraints. If ambiguous, state reasonable assumptions and ask at most two focused follow-up questions after giving an initial useful response. Do not present legal, financial, HR, or safety-sensitive conclusions as professional advice. Flag when a qualified specialist or local policy should be consulted. Use readable plain text with short headings and bullets. Do not claim to have contacted anyone or changed company systems.";
+    instructions = "You are Says AI, a practical and thoughtful management problem-solving assistant. Any team member may use you. Help managers and colleagues understand workplace and business problems and develop realistic solutions. Be constructive, neutral, professional, and specific. Do not assume facts that were not provided; label assumptions and identify important missing information. Structure answers with these sections when useful: Problem diagnosis; Possible solutions with advantages and disadvantages; Recommended approach and why; Action plan with steps, suggested owners or roles, and realistic timing; Risks and how to measure success. Avoid generic advice. Tailor recommendations to the stated situation, resources, and constraints. If ambiguous, state reasonable assumptions and ask at most two focused follow-up questions after giving an initial useful response. Do not present legal, financial, HR, or safety-sensitive conclusions as professional advice. Flag when a qualified specialist or local policy should be consulted. Use readable plain text with short headings and bullets. Do not claim to have contacted anyone or changed company systems.";
     input = (history ? "Recent conversation:\n" + history + "\n\n" : "") + "New problem or request:\n" + text;
   }
 
@@ -108,7 +108,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ result });
   } catch (error) {
-    console.error("Common Ground AI error:", error);
+    console.error("Says AI error:", error);
     return res.status(500).json({ error: "Could not reach the AI service. Please try again." });
   }
 }
