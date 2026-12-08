@@ -96,7 +96,7 @@ export default async function handler(req, res) {
     }
     const result = outputText(payload);
     if (!result) return res.status(502).json({ error: "The AI returned an empty response. Please try again." });
-    if (action === "compare") {
+    if (action === "compare" || action === "passport") {
       try {
         const cleaned = result.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
         const analysis = JSON.parse(cleaned);
