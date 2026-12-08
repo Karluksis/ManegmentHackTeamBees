@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const action = body.action;
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (!["translate", "solve", "compare"].includes(action)) return res.status(400).json({ error: "Choose a supported AI action." });
+  if (!["translate", "solve", "compare", "passport"].includes(action)) return res.status(400).json({ error: "Choose a supported AI action." });
   if (action !== "compare" && (!text || text.length > 5000)) return res.status(400).json({ error: "Please enter text between 1 and 5,000 characters." });
 
   let instructions;
@@ -56,6 +56,12 @@ export default async function handler(req, res) {
     const targetLanguage = allowedLanguages.includes(body.targetLanguage) ? body.targetLanguage : "English";
     instructions = "You are Common Ground's professional workplace translator. Translate the user's message into " + targetLanguage + ". Use natural, clear, professional business language while preserving meaning, intent, names, figures, dates, and urgency. Do not add facts, soften important requests, or change commitments. Return only the translated message, without a heading, quotation marks, or commentary.";
     input = text;
+  } else if (action === "passport") {
+    const decision = body.decision && typeof body.decision === "object" ? body.decision : {};
+    const answers = Array.isArray(decision.answers) ? decision.answers.slice(0, 40) : [];
+    if (!decision.title || !answers.length) return res.status(400).json({ error: "This decision needs at least one submitted idea." });
+    instructions = "You are Says Decision Passport AI. Review a completed team poll and turn the submitted ideas into a practical decision brief. Use the actual poll votes as one signal, but judge the quality, feasibility and relevance of each idea too; do not simply choose the most popular answer. Propose exactly two distinct, practical solutions that directly address the problem, combining compatible ideas where useful. For each solution provide a concise title, a short explanation, and 3-5 concrete implementation steps. Ground every point in the supplied answers; do not invent facts, budgets, timelines or resources. Identify the single strongest submitted idea and explain why it is strongest. Name its author exactly as supplied in the source. If author is unavailable, say 'Author not available'. Clearly distinguish poll popularity from your own assessment. If there is not enough information for two genuinely distinct solutions, provide the best supported solution and make the second a clearly labelled conditional alternative. Return ONLY valid JSON with this shape: {\\"solutions\\":[{\\"title\\":\\"...\\",\\"summary\\":\\"...\\",\\"steps\\":[\\"...\\"]}],\\"bestIdea\\":{\\"text\\":\\"exact source idea\\",\\"author\\":\\"...\\",\\"reason\\":\\"...\\"},\\"pollInsight\\":\\"...\\",\\"caveats\\":[\\"...\\"]}.";
+    input = JSON.stringify(decision);
   } else if (action === "compare") {
     const ideas = Array.isArray(body.ideas) ? body.ideas.slice(0, 40) : [];
     const argumentsList = Array.isArray(body.arguments) ? body.arguments.slice(0, 60) : [];
