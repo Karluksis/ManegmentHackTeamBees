@@ -101,7 +101,7 @@ function renderManagementResults(){
  const list=v=>Array.isArray(v)&&v.length?v.map(x=>'<li>'+esc(x)+'</li>').join(""):'<li class="missing">Not provided / insufficient information</li>';
  const cells=solutions.map(s=>'<tr><td>'+esc(s.title)+'</td><td>'+list(s.advantages)+'</td><td>'+list(s.disadvantages)+'</td><td>'+list(s.evidence)+'</td><td>'+list(s.risks)+'</td><td>'+list(s.theory)+'</td><td><span class="score">'+esc(weightedScore(s.scores,criteria))+'</span></td></tr>').join("");
  const lenses=(a.fourLenses||[]).map(x=>'<div class="theory-finding"><b>'+esc(x.lens)+'</b><p>'+esc(x.finding)+'</p></div>').join("");
- const theoryRows=[["Decision type",a.problemType||"Unclear"],["Certainty / risk",a.certainty||"Unclear"],["Groupthink check",a.groupthink||"Not assessed"],["Devil's advocate",a.devilsAdvocate||"Not assessed"],["Escalation",a.escalation||"No information provided"]];
+ const theoryRows=[["Decision type",a.problemType||"Unclear"],["Certainty / risk",a.certainty||"Unclear"],["Groupthink check",a.groupthink||"Not assessed"],["Devil's advocate",a.devilsAdvocate||"Not assessed"],["Escalation",a.escalation||"No information provided"],["Expected value",a.expectedValue||"Not calculated: probabilities and outcome values were not supplied."],["Decision matrix","Scores are based on team-agreed criteria and weights; unsupported scores are left unscored."]];
  const approval=state.review||"Pending team review";
  const scoreText=solutions.map(s=>s.title+": "+weightedScore(s.scores,criteria)).join("\n");
  const passport="DECISION PASSPORT · EQUALVOICE\nProblem: "+(state.problem||"Not specified")+"\nRecommendation: "+(rec.solutionTitle||"No final recommendation") +"\nRationale: "+(rec.rationale||"") +"\nSupporting theories: "+((rec.supportingTheories||[]).join("; "))+"\nRisks: "+((rec.risks||[]).join("; "))+"\nMissing information: "+((rec.missingInformation||[]).join("; "))+"\nAlternative proposals: "+((rec.alternativesNotSelected||[]).map(x=>x.title+": "+x.reason).join("; "))+"\nWeighted scores:\n"+scoreText+"\nTeam review: "+approval+"\n\nAI recommendation is advisory; the team makes the final decision.";
@@ -110,7 +110,7 @@ function renderManagementResults(){
 async function runManagementAnalysis(){
  const state=data.managementAssistant,src=managementSources(),problem=$("#managementProblem").value.trim();
  state.problem=problem;state.criteria=state.criteria.map((c,i)=>({...c,weight:Math.max(0,Math.min(10,Number($("#criteriaGrid").querySelector('[data-criterion="'+i+'"]').value)||0))}));save();
- if(!src.ideas.length){toast("Add at least one Blind Room answer before analysing.");return}
+ if(!src.ideas.length&&!src.args.length){toast("Add Blind Room answers or group chat arguments before analysing.");return}
  const btn=$("#runManagement");btn.disabled=true;btn.textContent="Analysing...";$("#managementResults").innerHTML='<div class="panel ma-loading">Applying management theories and comparing the submitted evidence…</div>';
  try{
   const response=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"compare",problem,ideas:src.ideas,arguments:src.args,criteria:state.criteria})});
